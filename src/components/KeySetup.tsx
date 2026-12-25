@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { envKey, saveApiKey } from "../lib/google";
+import { envKey, saveApiKey, siteAddress } from "../lib/google";
 import { LogoMark } from "./icons";
 
 export function KeySetup({ problem }: { problem?: string }) {
@@ -58,7 +58,7 @@ export function KeySetup({ problem }: { problem?: string }) {
           </li>
           <li>
             Create an API key under Credentials. Restrict it to this site's
-            address (<code>{window.location.origin}/*</code>) and to those three APIs.
+            address (<code>{siteAddress()}</code>) and to those three APIs.
           </li>
         </ol>
 

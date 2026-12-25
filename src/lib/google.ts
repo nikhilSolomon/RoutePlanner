@@ -7,6 +7,15 @@ const STORAGE_KEY = "routePlanner.googleMapsKey";
 export const MAP_ID: string =
   import.meta.env.VITE_GOOGLE_MAP_ID || "DEMO_MAP_ID";
 
+/**
+ * The address to restrict a key to so it works for this copy of the app only:
+ * the folder the app is served from, which on a shared host (GitHub Pages) is
+ * narrower than the whole site.
+ */
+export function siteAddress(): string {
+  return `${new URL("./", window.location.href).href}*`;
+}
+
 export function envKey(): string {
   return (import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? "").trim();
 }

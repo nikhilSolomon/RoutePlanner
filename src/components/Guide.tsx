@@ -8,6 +8,7 @@
 // src/lib/usage.ts, which the in-app counter uses.
 
 import { useState } from "react";
+import { siteAddress } from "../lib/google";
 import { LogoMark } from "./icons";
 
 const CHECKED = "25 December 2026";
@@ -163,7 +164,7 @@ export function Guide() {
   const [done, setDone] = useState<string[]>(loadDone);
   const [host, setHost] = useState<Host>("upload");
 
-  const site = `${window.location.origin}/*`;
+  const site = siteAddress();
   const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
 
   function toggle(id: string) {

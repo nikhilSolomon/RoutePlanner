@@ -9,6 +9,10 @@ It is a web app that installs on iPhone and Android like a normal app. It has
 no server and no account: it runs in the browser on your own Google Maps key,
 and it is built so that key can never run up a bill.
 
+**Live app: [nikhilsolomon.github.io/RoutePlanner](https://nikhilsolomon.github.io/RoutePlanner/)**
+ · [try it with sample data](https://nikhilsolomon.github.io/RoutePlanner/?demo)
+ · [read the setup guide](https://nikhilsolomon.github.io/RoutePlanner/?guide)
+
 ![Route Planner comparing five ways to travel, with parking near the destination](docs/screenshots/overview-dark.png)
 
 <sub>Every screenshot here uses the built-in sample data (`?demo`), which is why the map is a schematic. With a Google Maps key the same screen shows a live Google map, real routes and real places.</sub>
@@ -76,7 +80,12 @@ and it is built so that key can never run up a bill.
 
 ## Try it in two minutes
 
-You need [Node.js](https://nodejs.org) 22 or newer.
+The quickest look needs nothing installed: open the
+[live app with sample data](https://nikhilsolomon.github.io/RoutePlanner/?demo).
+The live app holds no key; to use it for real, paste your own on its first
+screen, or install it on your phone straight from that address.
+
+To run it yourself you need [Node.js](https://nodejs.org) 22 or newer.
 
 ```bash
 npm install
