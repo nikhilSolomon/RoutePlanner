@@ -13,7 +13,7 @@ and it is built so that key can never run up a bill.
  · [try it with sample data](https://nikhilsolomon.com/routes/?demo)
  · [read the setup guide](https://nikhilsolomon.com/routes/?guide)
 
-![Route Planner comparing five ways to travel, with parking near the destination](docs/screenshots/overview-dark.png)
+![Route Planner in a browser and on a phone, comparing five ways to travel with parking near the destination](docs/screenshots/cover.png)
 
 <sub>Every screenshot here uses the built-in sample data (`?demo`), which is why the map is a schematic. With a Google Maps key the same screen shows a live Google map, real routes and real places.</sub>
 
@@ -65,6 +65,8 @@ and it is built so that key can never run up a bill.
   phone install.
 
 ## Screenshots
+
+![Dark theme: five ways to travel on the left, the map and parking near the destination on the right](docs/screenshots/overview-dark.png)
 
 | Light theme, with reviews | The first screen |
 | --- | --- |
