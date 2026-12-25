@@ -1,0 +1,12 @@
+# Serves the built app (the dist folder) with Caddy, which sets up https by
+# itself. Change the domain name and the folder, then: sudo systemctl reload caddy
+
+routes.example.com {
+	root * /var/www/route-planner
+	file_server
+
+	# The app checks sw.js to find out about updates, so it must not be kept.
+	header /sw.js Cache-Control "no-cache"
+	# Files under assets have a fingerprint in their name and never change.
+	header /assets/* Cache-Control "public, max-age=31536000, immutable"
+}
