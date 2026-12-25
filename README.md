@@ -51,7 +51,16 @@ and it is built so that key can never run up a bill.
   to face it, with the other views nearby one tap away. Show it inside the app
   or open it in Google Maps.
 - **Parking nearby**: car parks within walking distance, with distance, walking
-  time, rating, whether it is open, and whether it is free or paid.
+  time, rating, and whether it is free or paid.
+- **Park and walk**: pick a car park and the trip becomes a door-to-door plan:
+  the drive to the car park, then the walk to the place, with the clock time
+  for each and the walk drawn on the map as a dotted line.
+- **Open when you arrive**: opening hours are checked against the time you
+  get there, not the time you look. The place and every car park say whether
+  they will be open, closing soon or closed, and the trip warns you before you
+  set off.
+- **What reviews say about parking**: the lines in the place's reviews that
+  mention parking, pulled out and highlighted.
 - **Photos** and **reviews** of the place, plus opening hours and what parking
   the place itself has.
 
@@ -68,13 +77,15 @@ and it is built so that key can never run up a bill.
 
 ![Dark theme: five ways to travel on the left, the map and parking near the destination on the right](docs/screenshots/overview-dark.png)
 
+![Park and walk: the drive to a chosen car park, then the walk to the place, with what the reviews say about parking](docs/screenshots/park-and-walk.png)
+
 | Light theme, with reviews | The first screen |
 | --- | --- |
 | ![Light theme with the Reviews tab open](docs/screenshots/overview-light.png) | ![The first screen, asking for a Google Maps key](docs/screenshots/setup.png) |
 
-| Ways to get there | Parking near the destination | The setup guide |
+| Ways to get there | Parking near the destination | The park and walk plan |
 | --- | --- | --- |
-| <img src="docs/screenshots/phone-routes.png" alt="Phone: five ways to travel compared" width="260"> | <img src="docs/screenshots/phone-destination.png" alt="Phone: parking near the destination" width="260"> | <img src="docs/screenshots/phone-guide.png" alt="Phone: the setup guide" width="260"> |
+| <img src="docs/screenshots/phone-routes.png" alt="Phone: five ways to travel compared" width="260"> | <img src="docs/screenshots/phone-destination.png" alt="Phone: parking near the destination" width="260"> | <img src="docs/screenshots/phone-plan.png" alt="Phone: the park and walk plan" width="260"> |
 
 | The setup guide | Daily limits that keep it free |
 | --- | --- |
@@ -184,6 +195,11 @@ unless you set one.
 | Map | 1 per time the app opens | Essentials |
 | Photos | 1 per photo, only when the Photos tab is opened | Enterprise |
 | Suggestions while typing a place | 1 per pause in typing | Essentials |
+
+Choosing a car park ("Park here") plans the trip again to that car park, which
+is the same five route requests, plus one more for the walk from it to the
+place (Essentials). The "open when you arrive" check and the review lines
+about parking use details already fetched, so they add nothing.
 
 Results are kept for a while (routes 5 minutes, place details and parking 1
 hour), and picking a saved or recent place asks Google for nothing, so
@@ -295,6 +311,37 @@ need a connection. Enter your key once on each device.
 - Finding these views is free on every kind of key.
 - A switch on the tab chooses "In this app" or "In Google Maps". It changes at
   once, and the choice is remembered.
+
+### Park and walk
+
+- "Park here" on a car park routes every way of travelling to that car park
+  and adds the walk from it to the place.
+- The plan shows three steps with clock times: the trip to the car park,
+  parking (its hours at the time you arrive, and whether it is free or paid),
+  and the walk. The total is door to door; finding a space is extra.
+- The walk is Google's walking route. If that cannot be loaded, the plan falls
+  back to a straight-line estimate and says so.
+- "Start in Google Maps" navigates to the car park. A separate link opens the
+  walking directions from the car park to the place.
+- "Route to destination" goes back to routing straight to the place.
+
+### Open when you arrive
+
+- Uses the opening hours Google has for the place and for each car park, in
+  the place's own time zone, against your arrival time (now plus the trip, or
+  your chosen departure time plus the trip).
+- Green: open when you arrive, with the closing time. Amber: closes within an
+  hour of your arrival. Red: closed, with when it next opens.
+- Places with no hours on Google show nothing rather than a guess. Public
+  holidays and one-off closures are not taken into account.
+
+### What reviews say about parking
+
+- Google sends up to five reviews for a place. The Parking tab shows the
+  sentences in them that mention parking, a garage, valet and the like, with
+  the reviewer's rating beside each.
+- It looks for English words, so reviews in other languages are not picked up,
+  and with only five reviews it often finds nothing; it says so when it does.
 
 ### Handing the route to Google Maps
 

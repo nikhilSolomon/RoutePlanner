@@ -41,7 +41,7 @@ const LIMITS: Limit[] = [
     perDay: "80",
     free: "1,000 by car or motorbike, 10,000 others",
     after: "$15 car or motorbike, $5 others",
-    note: "A trip search sends five, two of them by car and motorbike. 80 a day is 16 searches.",
+    note: "A trip search sends five, two of them by car and motorbike. Choosing a car park sends five more and one for the walk. 80 a day is 16 searches.",
   },
   {
     api: "Places API (New)",

@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { formatDistance, walkMinutes } from "../lib/format";
+import { arrivalLabel, arrivalTone, openAt } from "../lib/hours";
 import { PARKING_RADIUS_M } from "../lib/places";
+import { parkingMentions } from "../lib/reviews";
 import {
   KIND_LABEL,
   forgetPlace,
@@ -12,6 +14,7 @@ import {
 import { countOnce } from "../lib/usage";
 import type {
   LatLng,
+  OpenPeriod,
   ParkingPlace,
   PlaceDetails,
   PlacePhoto,
@@ -50,6 +53,10 @@ interface Props {
   tab: PanelTab;
   onTab: (tab: PanelTab) => void;
   live: boolean;
+  /** When the trip reaches the destination's door, once a route is chosen. */
+  arriveAt: Date | null;
+  /** When the trip reaches the car parks nearby (the end of the drive). */
+  parkArriveAt: Date | null;
 }
 
 function OpenChip({ open }: { open: boolean | undefined }) {
@@ -59,6 +66,22 @@ function OpenChip({ open }: { open: boolean | undefined }) {
       {open ? "Open now" : "Closed now"}
     </span>
   );
+}
+
+/**
+ * Whether the place is open at the moment the trip gets there. Falls back to
+ * "open now" when there is no route yet or Google lists no hours for it.
+ */
+export function ArrivalChip({
+  place,
+  arrival,
+}: {
+  place: { openNow?: boolean; periods?: OpenPeriod[]; utcOffsetMinutes?: number };
+  arrival: Date | null;
+}) {
+  const check = arrival ? openAt(place.periods, place.utcOffsetMinutes, arrival) : undefined;
+  if (!check) return <OpenChip open={place.openNow} />;
+  return <span className={`chip chip-${arrivalTone(check)}`}>{arrivalLabel(check)}</span>;
 }
 
 /** Keeps the place as Home, Work or a favourite, for one-tap trips later. */
@@ -190,6 +213,8 @@ export function DestinationPanel(props: Props) {
     tab,
     onTab,
     live,
+    arriveAt,
+    parkArriveAt,
   } = props;
   const [photoIndex, setPhotoIndex] = useState<number | null>(null);
 
@@ -197,6 +222,7 @@ export function DestinationPanel(props: Props) {
   const lots = parking.status === "ok" ? parking.data : [];
   const photos = info?.photos ?? [];
   const reviews = info?.reviews ?? [];
+  const mentions = useMemo(() => parkingMentions(info?.reviews ?? []), [info]);
   // A place with thousands of ratings but no photos or reviews means Google
   // held them back, which is what its free Demo Keys do.
   const withheld =
@@ -242,7 +268,7 @@ export function DestinationPanel(props: Props) {
             {info?.closedPermanently ? (
               <span className="chip chip-bad">Permanently closed</span>
             ) : (
-              <OpenChip open={info?.openNow} />
+              info && <ArrivalChip place={info} arrival={arriveAt} />
             )}
             {info?.parking.available.map((fact) => (
               <span key={fact} className="chip chip-parking">
@@ -323,6 +349,47 @@ export function DestinationPanel(props: Props) {
                 : info.parking.available.join(", ") + "."}
             </p>
           )}
+          {reviews.length > 0 && (
+            <section className="parking-said" aria-label="What reviews say about parking">
+              <h3>What reviews say about parking</h3>
+              {mentions.length === 0 ? (
+                <p className="muted">
+                  None of the {reviews.length === 1 ? "review" : `${reviews.length} reviews`} Google
+                  sent for this place {reviews.length === 1 ? "mentions" : "mention"} parking.
+                </p>
+              ) : (
+                <>
+                  <ul>
+                    {mentions.map((m, i) => (
+                      <li key={i}>
+                        <blockquote>
+                          {m.lines.map((line, j) => (
+                            <p key={j}>
+                              {line.map((part, k) =>
+                                part.hit ? <mark key={k}>{part.text}</mark> : part.text,
+                              )}
+                            </p>
+                          ))}
+                        </blockquote>
+                        <span className="parking-said-by">
+                          {m.review.rating !== undefined && <Stars rating={m.review.rating} />}
+                          {m.review.author}
+                          {m.review.when && <span className="muted"> · {m.review.when}</span>}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="muted parking-said-note">
+                    From {mentions.length} of the {reviews.length} reviews Google sent for this
+                    place.{" "}
+                    <button type="button" className="link-button" onClick={() => onTab("reviews")}>
+                      Read them in full
+                    </button>
+                  </p>
+                </>
+              )}
+            </section>
+          )}
           {parking.status === "loading" && <p className="empty">Looking for parking nearby…</p>}
           {parking.status === "error" && <p className="empty">{parking.message}</p>}
           {parking.status === "ok" && lots.length === 0 && (
@@ -362,7 +429,7 @@ export function DestinationPanel(props: Props) {
                           )}
                         </span>
                       )}
-                      <OpenChip open={p.openNow} />
+                      <ArrivalChip place={p} arrival={parkArriveAt} />
                       {p.facts.map((f) => (
                         <span key={f} className="chip chip-parking">
                           {f}
@@ -389,7 +456,7 @@ export function DestinationPanel(props: Props) {
                         aria-pressed={chosen}
                         onClick={() => onParkAt(chosen ? null : p)}
                       >
-                        {chosen ? "Routing here" : "Route here"}
+                        {chosen ? "Parking here" : "Park here"}
                       </button>
                     </div>
                   </li>

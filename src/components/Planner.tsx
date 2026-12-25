@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Backend } from "../lib/backend";
 import { DEMO_DESTINATION, DEMO_ORIGIN } from "../lib/demo";
 import { formatClock, formatDistance, formatDuration, walkMinutes } from "../lib/format";
 import { clearApiKey, envKey } from "../lib/google";
 import { googleMapsHandoff } from "../lib/handoff";
+import { arrivalWarning, openAt } from "../lib/hours";
 import { useOnline } from "../lib/online";
 import { RoutesError } from "../lib/routes";
 import {
@@ -21,17 +22,19 @@ import {
   type ModeResult,
   type ParkingPlace,
   type PlaceDetails,
+  type RouteOption,
   type Spot,
   spotKey,
 } from "../lib/types";
 import { DemoMap } from "./DemoMap";
 import {
+  ArrivalChip,
   DestinationPanel,
   type Loadable,
   type PanelTab,
   type StreetTarget,
 } from "./DestinationPanel";
-import { CloseIcon, ExternalIcon, KeyIcon, LocateIcon, LogoMark, SwapIcon } from "./icons";
+import { CloseIcon, ExternalIcon, KeyIcon, LocateIcon, LogoMark, ModeIcon, SwapIcon } from "./icons";
 import { MapView } from "./MapView";
 import { ROUTE_COLOR } from "./mapTypes";
 import { ModeCompare } from "./ModeCompare";
@@ -40,6 +43,9 @@ import { RouteList } from "./RouteList";
 import { UsageMeter } from "./UsageMeter";
 
 type Results = Record<Mode, ModeResult>;
+
+/** The ways of travelling that leave a vehicle to park. */
+const PARKED_MODES: Mode[] = ["DRIVE", "TWO_WHEELER", "BICYCLE"];
 
 function toLocalInput(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -98,6 +104,7 @@ export function Planner({ backend }: { backend: Backend }) {
   const [details, setDetails] = useState<Loadable<PlaceDetails>>({ status: "none" });
   const [parking, setParking] = useState<Loadable<ParkingPlace[]>>({ status: "none" });
   const [parkAt, setParkAt] = useState<ParkingPlace | null>(null);
+  const [walk, setWalk] = useState<Loadable<RouteOption>>({ status: "none" });
   const [activeParking, setActiveParking] = useState<string | null>(null);
   const [street, setStreet] = useState<StreetTarget | null>(null);
   const [tab, setTab] = useState<PanelTab>("street");
@@ -164,6 +171,49 @@ export function Planner({ backend }: { backend: Backend }) {
       controller.abort();
     };
   }, [backend, origin, target, departAt]);
+
+  // The walk from the chosen car park to the destination's door: one more
+  // route request per car park picked, remembered like any other route.
+  useEffect(() => {
+    if (!parkAt || !destination) {
+      setWalk({ status: "none" });
+      return;
+    }
+    const controller = new AbortController();
+    setWalk({ status: "loading" });
+    const from: Spot = {
+      placeId: parkAt.id,
+      name: parkAt.name,
+      address: parkAt.address,
+      location: parkAt.location,
+    };
+    backend.routes(from, destination, "WALK", null, controller.signal).then(
+      (found) => {
+        if (controller.signal.aborted) return;
+        setWalk(found[0] ? { status: "ok", data: found[0] } : { status: "none" });
+      },
+      () => {
+        if (!controller.signal.aborted) setWalk({ status: "error", message: "" });
+      },
+    );
+    return () => controller.abort();
+  }, [backend, parkAt, destination]);
+
+  // On a phone the plan appears far above the car park just tapped, so bring
+  // it into view.
+  const planRef = useRef<HTMLElement>(null);
+  const parkId = parkAt?.id;
+  useEffect(() => {
+    if (parkId && window.matchMedia("(max-width: 900px)").matches) {
+      planRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [parkId]);
+
+  // Drawn on the map as a dotted line; a straight one until the route is known.
+  const walkPath = useMemo<LatLng[] | null>(() => {
+    if (!parkAt || !destination) return null;
+    return walk.status === "ok" ? walk.data.path : [parkAt.location, destination.location];
+  }, [parkAt, destination, walk]);
 
   // If the chosen mode has no route, fall back to the fastest one that does.
   useEffect(() => {
@@ -261,8 +311,51 @@ export function Planner({ backend }: { backend: Backend }) {
   const modeResult = results?.[mode];
   const routes = modeResult?.status === "ok" ? modeResult.routes : [];
   const chosenRoute = routes.find((r) => r.id === routeId) ?? routes[0];
+  const modeLabel = MODES.find((m) => m.id === mode)?.label ?? "";
   const handoff =
     origin && target ? googleMapsHandoff(origin, target, mode, chosenRoute, routes) : null;
+  const walkHandoff =
+    parkAt && target && destination
+      ? googleMapsHandoff(target, destination, "WALK", undefined, [])
+      : null;
+
+  // Park and walk: the chosen route ends at the car park, and the walk from
+  // there finishes the trip. Until Google's walking route arrives (or if it
+  // cannot be had) the walk is estimated from the straight-line distance.
+  const plan = (() => {
+    if (!parkAt || !destination || !chosenRoute) return null;
+    const measured = walk.status === "ok";
+    const walkSec = measured ? walk.data.durationSec : walkMinutes(parkAt.distanceMeters) * 60;
+    const walkMeters = measured ? walk.data.distanceMeters : parkAt.distanceMeters;
+    return {
+      measured,
+      loading: walk.status === "loading",
+      walkSec,
+      walkMeters,
+      totalSec: chosenRoute.durationSec + walkSec,
+      /** False for transit and walking, where there is nothing to park. */
+      parked: PARKED_MODES.includes(mode),
+    };
+  })();
+
+  // When the trip reaches the car park (the end of the chosen route) and the
+  // destination's door, for checking opening hours against.
+  const departure = departAt ?? new Date();
+  const parkArriveAt = chosenRoute
+    ? new Date(departure.getTime() + chosenRoute.durationSec * 1000)
+    : null;
+  const arriveAt = chosenRoute
+    ? new Date(departure.getTime() + (plan?.totalSec ?? chosenRoute.durationSec) * 1000)
+    : null;
+  const place = details.status === "ok" ? details.data : null;
+  const arrivalWarnings = [
+    place && arriveAt && !place.closedPermanently
+      ? arrivalWarning(openAt(place.periods, place.utcOffsetMinutes, arriveAt), place.name)
+      : null,
+    parkAt && parkArriveAt && plan?.parked
+      ? arrivalWarning(openAt(parkAt.periods, parkAt.utcOffsetMinutes, parkArriveAt), parkAt.name)
+      : null,
+  ].filter((message): message is string => message !== null);
   const parkingList = parking.status === "ok" ? parking.data : [];
   const errors = results
     ? [
@@ -290,6 +383,7 @@ export function Planner({ backend }: { backend: Backend }) {
     showTraffic,
     focus,
     viewpoint,
+    walkPath,
   };
 
   return (
@@ -412,16 +506,90 @@ export function Planner({ backend }: { backend: Backend }) {
           )}
         </section>
 
+        {/* Door to door: the trip to the chosen car park, then the walk from it. */}
         {parkAt && destination && (
-          <p className="notice notice-park">
-            <span>
-              Routing to <strong>{parkAt.name}</strong>, about{" "}
-              {walkMinutes(parkAt.distanceMeters)} min walk from {destination.name}.
-            </span>
-            <button type="button" className="button button-small" onClick={() => setParkAt(null)}>
-              Route to destination
-            </button>
-          </p>
+          <section ref={planRef} className="card plan" aria-labelledby="plan-heading">
+            <header className="plan-head">
+              <h2 id="plan-heading">Park and walk</h2>
+              <button type="button" className="button button-small" onClick={() => setParkAt(null)}>
+                Route to destination
+              </button>
+            </header>
+            {plan && chosenRoute && parkArriveAt && arriveAt ? (
+              <>
+                <ol className="plan-steps">
+                  <li>
+                    <span className="plan-icon">
+                      <ModeIcon mode={mode} size={18} />
+                    </span>
+                    <span className="plan-what">
+                      <strong>
+                        {modeLabel} to {parkAt.name}
+                      </strong>
+                      <span className="muted">
+                        {formatDuration(chosenRoute.durationSec)} ·{" "}
+                        {formatDistance(chosenRoute.distanceMeters)}
+                      </span>
+                    </span>
+                    <span className="plan-clock">{formatClock(parkArriveAt)}</span>
+                  </li>
+                  <li>
+                    <span className="plan-icon plan-icon-park" aria-hidden="true">P</span>
+                    <span className="plan-what">
+                      <strong>Park</strong>
+                      <span className="plan-chips">
+                        <ArrivalChip place={parkAt} arrival={parkArriveAt} />
+                        {parkAt.facts.map((fact) => (
+                          <span key={fact} className="chip chip-parking">
+                            {fact}
+                          </span>
+                        ))}
+                        {parkAt.facts.length === 0 && parkAt.periods === undefined && (
+                          <span className="muted">Allow a few minutes to find a space.</span>
+                        )}
+                      </span>
+                    </span>
+                  </li>
+                  <li>
+                    <span className="plan-icon">
+                      <ModeIcon mode="WALK" size={18} />
+                    </span>
+                    <span className="plan-what">
+                      <strong>Walk to {destination.name}</strong>
+                      <span className="muted">
+                        {plan.loading
+                          ? "Measuring the walk…"
+                          : `${plan.measured ? "" : "about "}${formatDuration(plan.walkSec)} · ${formatDistance(plan.walkMeters)}`}
+                      </span>
+                    </span>
+                    <span className="plan-clock">{formatClock(arriveAt)}</span>
+                  </li>
+                </ol>
+                <p className="plan-total">
+                  <strong>{formatDuration(plan.totalSec)}</strong> door to door, plus the time it
+                  takes to park.
+                </p>
+                {!plan.parked && (
+                  <p className="hint">
+                    A car park matters when you drive or ride. Choose Car, Motorbike or Cycle
+                    below to plan around it.
+                  </p>
+                )}
+                {!plan.measured && !plan.loading && (
+                  <p className="hint">
+                    The walk is a straight-line estimate: the walking route could not be loaded.
+                  </p>
+                )}
+                {live && walkHandoff && (
+                  <a className="link plan-link" href={walkHandoff.url} target="_blank" rel="noreferrer">
+                    Walking directions from the car park <ExternalIcon />
+                  </a>
+                )}
+              </>
+            ) : (
+              <p className="hint">Working out the way to {parkAt.name}…</p>
+            )}
+          </section>
         )}
 
         {errors.map((message) => (
@@ -451,18 +619,16 @@ export function Planner({ backend }: { backend: Backend }) {
               <div className="go">
                 <div className="go-card">
                   <div className="go-summary">
-                    <span className="go-time">{formatDuration(chosenRoute.durationSec)}</span>
+                    <span className="go-time">
+                      {formatDuration(plan?.totalSec ?? chosenRoute.durationSec)}
+                    </span>
                     <span className="go-meta">
                       <span>
-                        {MODES.find((m) => m.id === mode)?.label} ·{" "}
-                        {formatDistance(chosenRoute.distanceMeters)}
+                        {modeLabel}
+                        {plan ? " + walk" : ""} ·{" "}
+                        {formatDistance(chosenRoute.distanceMeters + (plan?.walkMeters ?? 0))}
                       </span>
-                      <span>
-                        arrive{" "}
-                        {formatClock(
-                          new Date((departAt ?? new Date()).getTime() + chosenRoute.durationSec * 1000),
-                        )}
-                      </span>
+                      {arriveAt && <span>arrive {formatClock(arriveAt)}</span>}
                     </span>
                   </div>
                   {live && handoff ? (
@@ -482,6 +648,17 @@ export function Planner({ backend }: { backend: Backend }) {
                     >
                       Start in Google Maps
                     </span>
+                  )}
+                  {arrivalWarnings.map((message) => (
+                    <p key={message} className="go-note go-warning" role="status">
+                      {message}
+                    </p>
+                  ))}
+                  {live && plan && (
+                    <p className="go-note">
+                      Google Maps takes you to the car park. The walk from there is in the plan
+                      above.
+                    </p>
                   )}
                   {live && handoff?.pinned && (
                     <p className="go-note">
@@ -614,6 +791,8 @@ export function Planner({ backend }: { backend: Backend }) {
             tab={tab}
             onTab={setTab}
             live={live}
+            arriveAt={arriveAt}
+            parkArriveAt={parkArriveAt}
           />
         )}
       </main>

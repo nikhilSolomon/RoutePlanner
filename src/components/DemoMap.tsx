@@ -15,7 +15,7 @@ const H = 620;
 const PAD = 90;
 
 export function DemoMap(props: MapProps) {
-  const { origin, destination, parkAt, routes, selectedRouteId, onSelectRoute, parking, activeParkingId, onPickParking, showTraffic } = props;
+  const { origin, destination, parkAt, routes, selectedRouteId, onSelectRoute, parking, activeParkingId, onPickParking, showTraffic, walkPath } = props;
 
   const all: LatLng[] = [
     ...routes.flatMap((r) => r.path),
@@ -89,6 +89,17 @@ export function DemoMap(props: MapProps) {
                   />
                 ))}
           </g>
+        )}
+
+        {walkPath && walkPath.length > 1 && (
+          <polyline
+            points={line(walkPath)}
+            fill="none"
+            stroke={ROUTE_COLOR}
+            strokeWidth="6"
+            strokeLinecap="round"
+            strokeDasharray="0.1 12"
+          />
         )}
 
         {parking.map((p) => {

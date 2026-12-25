@@ -16,6 +16,8 @@ export interface MapProps {
   focus: LatLng | null;
   /** Where the Street View on show was taken from. */
   viewpoint: LatLng | null;
+  /** The walk from the chosen car park to the destination, drawn dotted. */
+  walkPath: LatLng[] | null;
 }
 
 // Keep --route in styles.css in step with ROUTE_COLOR.

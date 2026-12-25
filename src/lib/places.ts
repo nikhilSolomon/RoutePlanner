@@ -5,6 +5,7 @@ import { haversine } from "./format";
 import { count } from "./usage";
 import type {
   LatLng,
+  OpenPeriod,
   ParkingFacts,
   ParkingPlace,
   PlaceDetails,
@@ -114,6 +115,23 @@ function openFromHours(place: google.maps.places.Place): boolean | undefined {
   return false;
 }
 
+/** The weekly hours as minutes of the week, for checking an arrival time. */
+function periodsOf(place: google.maps.places.Place): OpenPeriod[] | undefined {
+  try {
+    const periods = place.regularOpeningHours?.periods;
+    if (!periods?.length) return undefined;
+    return periods.map((period) => {
+      const open = period.open.day * 1440 + period.open.hour * 60 + period.open.minute;
+      if (!period.close) return { open, close: null };
+      let close = period.close.day * 1440 + period.close.hour * 60 + period.close.minute;
+      if (close <= open) close += WEEK_MINUTES; // runs past the end of the week
+      return { open, close };
+    });
+  } catch {
+    return undefined;
+  }
+}
+
 async function openNow(
   place: google.maps.places.Place,
 ): Promise<boolean | undefined> {
@@ -191,6 +209,8 @@ export async function fetchPlaceDetails(placeId: string): Promise<PlaceDetails> 
     ratingCount: place.userRatingCount ?? undefined,
     openNow: await openNow(place),
     hours: place.regularOpeningHours?.weekdayDescriptions ?? undefined,
+    periods: periodsOf(place),
+    utcOffsetMinutes: place.utcOffsetMinutes ?? undefined,
     phone: place.nationalPhoneNumber ?? undefined,
     website: place.websiteURI ?? undefined,
     mapsUrl: place.googleMapsURI ?? undefined,
@@ -243,6 +263,8 @@ export async function searchParkingNear(center: LatLng): Promise<ParkingPlace[]>
           rating: p.rating ?? undefined,
           ratingCount: p.userRatingCount ?? undefined,
           openNow: await openNow(p),
+          periods: periodsOf(p),
+          utcOffsetMinutes: p.utcOffsetMinutes ?? undefined,
           mapsUrl: p.googleMapsURI ?? undefined,
           facts: parkingFacts(p).available,
         };

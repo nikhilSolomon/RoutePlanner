@@ -23,7 +23,7 @@ export type Meter =
  * recommends the same numbers.
  */
 export const METERS: { id: Meter; label: string; cap: number | null; what: string }[] = [
-  { id: "routes", label: "Routes", cap: 80, what: "Five per trip search, one for each way of travelling." },
+  { id: "routes", label: "Routes", cap: 80, what: "Five per trip search, one for each way of travelling. Choosing a car park searches again, plus one for the walk from it." },
   { id: "places", label: "Place lookups", cap: 32, what: "One when you pick a search result, one for the destination's details." },
   { id: "parking", label: "Parking searches", cap: 32, what: "One per destination." },
   { id: "photos", label: "Photos", cap: 32, what: "One per photo shown." },

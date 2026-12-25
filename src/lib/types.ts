@@ -94,6 +94,16 @@ export interface PlaceReview {
   when?: string;
 }
 
+/**
+ * One stretch of opening time in a place's week, in minutes from Sunday 00:00
+ * at the place. `close` is always after `open` and runs past the end of the
+ * week when the stretch does; null means it never closes.
+ */
+export interface OpenPeriod {
+  open: number;
+  close: number | null;
+}
+
 export interface PlaceDetails {
   id: string;
   name: string;
@@ -105,6 +115,10 @@ export interface PlaceDetails {
   ratingCount?: number;
   openNow?: boolean;
   hours?: string[];
+  /** The weekly hours in a form that can be checked against an arrival time. */
+  periods?: OpenPeriod[];
+  /** The place's offset from UTC, in minutes. */
+  utcOffsetMinutes?: number;
   phone?: string;
   website?: string;
   mapsUrl?: string;
@@ -123,6 +137,8 @@ export interface ParkingPlace {
   rating?: number;
   ratingCount?: number;
   openNow?: boolean;
+  periods?: OpenPeriod[];
+  utcOffsetMinutes?: number;
   mapsUrl?: string;
   facts: string[];
 }

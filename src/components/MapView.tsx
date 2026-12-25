@@ -33,6 +33,7 @@ export function MapView(props: MapProps) {
     showTraffic,
     focus,
     viewpoint,
+    walkPath,
   } = props;
 
   const elRef = useRef<HTMLDivElement>(null);
@@ -116,7 +117,31 @@ export function MapView(props: MapProps) {
         });
       }
     }
-  }, [routes, selectedRouteId]);
+    // The walk from the car park to the door: a line of dots, as walking
+    // routes are usually drawn.
+    if (walkPath && walkPath.length > 1) {
+      add({
+        path: walkPath,
+        strokeOpacity: 0,
+        zIndex: 5,
+        clickable: false,
+        icons: [
+          {
+            icon: {
+              path: google.maps.SymbolPath.CIRCLE,
+              scale: 3.2,
+              fillColor: ROUTE_COLOR,
+              fillOpacity: 1,
+              strokeColor: "#ffffff",
+              strokeWeight: 1.5,
+            },
+            offset: "0",
+            repeat: "13px",
+          },
+        ],
+      });
+    }
+  }, [routes, selectedRouteId, walkPath]);
 
   // Markers: start, destination, and parking places.
   useEffect(() => {
